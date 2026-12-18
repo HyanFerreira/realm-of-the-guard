@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "realmguard-gametest",
+  "version": "1.0.0",
+  "name": "Realm of the Guard Game Tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.hfstack.realmguard.gametest.SettlementGameTests"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "1.21.11",
+    "fabric-api": "*",
+    "realmguard": "*"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "translation_key": "building.realmguard.warehouse",
+  "category": "economy",
+  "minimum_volume": 20,
+  "maximum_volume": 32768,
+  "scan_mode": "either",
+  "requirements": [
+    { "block": "#realmguard:storage_containers", "minimum": 4 },
+    { "block": "minecraft:lectern", "minimum": 1 }
+  ]
+}

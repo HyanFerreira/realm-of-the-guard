@@ -8,7 +8,7 @@ Unlike colony simulators built around fixed blueprints and autonomous builders, 
 
 ## Project status
 
-Realm of the Guard is in pre-alpha foundation work. Version `0.1.0` now includes a developer-playable settlement slice: the Domain Ledger can register bell-anchored settlements, inspect nearby village infrastructure and persist records across restarts.
+Realm of the Guard is in pre-alpha foundation work. Version `0.1.0` now includes a developer-playable settlement slice with persistent bell-anchored settlements, recognized buildings, protected warehouse treasuries, institutional guard recruitment and resource-backed settlement projects.
 
 Target platform:
 

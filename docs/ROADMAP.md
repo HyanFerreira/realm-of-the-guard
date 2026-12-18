@@ -103,9 +103,9 @@ Goal: establish a clean technical base before gameplay data becomes expensive to
 - [x] Public Rally API documentation and unit/contract tests.
 - [x] Dedicated development server boot with Realm, Rally and Guard Villagers loaded together.
 - [x] One-way dependency boundary: Realm imports Rally's public API and Rally has no Realm references.
-- [ ] Rally tactical-order events.
-- [ ] Structured eligibility callbacks and read-only presentation provider.
-- [ ] Realm networking conventions and GameTest coverage; current coverage is unit/contract testing.
+- [x] Rally tactical-order `BEFORE` and `AFTER` events for the public command-service surface.
+- [x] Structured eligibility callbacks and read-only rank/settlement presentation provider.
+- [x] Realm networking conventions plus server GameTest coverage for registration, authorization and anchor recovery.
 
 ## Phase 1 — Settlement charter and Protector loop
 
@@ -158,17 +158,17 @@ Goal: let the player turn a vanilla village into a named, persistent settlement.
 - [x] Legitimacy changes for local raider kills, Rally guard recruitment and harming or killing residents.
 - [x] Missing bell state is recoverable without deleting settlement data; replacing it at the same position restores the anchor.
 - [x] Stable `RealmTester` development identity prevents ownership changes between `runClient` sessions.
+- [x] Dedicated, server-authorized settlement naming screen with bounded payload codecs and distance/item revalidation.
 
 #### Partial or pending
 
-- [ ] **Partial:** naming is supported through `/realm settlement rename`; the dedicated naming screen is pending.
-- [ ] **Partial:** server-side ruler authorization exists, but persistent resident/guard membership is not modeled yet.
-- [ ] **Partial:** destroyed anchors retain data, but reassignment to a moved bell is pending.
-- [ ] **Partial:** legitimacy is persistent and event-driven, but it does not yet store a history or per-source cooldowns.
-- [ ] Positive standing and a completed protection achievement before registration.
-- [ ] Trading, raid-victory, zombie-villager curing, requests and donation legitimacy sources.
+- [x] Server-side ruler authorization plus persistent resident and guard membership by entity UUID.
+- [x] Missing anchors can be reassigned safely to a nearby replacement bell without losing settlement identity or progress.
+- [x] Bounded persistent legitimacy history with per-source cooldowns for repeatable rewards.
+- [x] Positive local villager standing and at least one persistent raid victory before registration.
+- [ ] **Partial:** trading, raid-victory and zombie-villager curing rewards are active; requests, donations and guard-maintenance rewards depend on later systems.
 - [ ] Treasury theft, taxation and failed-crisis legitimacy losses from later systems.
-- [ ] Automatic assignment and persistence of residents and guards to a settlement.
+- [x] Automatic bounded assignment and persistence of loaded residents and recruited/loaded guards to their nearest settlement.
 
 ## Phase 2 — Domain Ledger and recognized buildings
 
@@ -214,6 +214,17 @@ Goal: allow freeform construction to drive settlement progression.
 - Removing a required block suspends the building effect.
 - Repair restores the effect without re-registering.
 
+### Implementation status
+
+- [x] Automatic enclosed-space flood fill with radius, height, interior-cell, block-budget, volume and wall-clock limits.
+- [x] Server-authored 30-second preview with client-side bounds outline plus confirm and cancel flows.
+- [x] Overlap and settlement-territory rejection with persistent, schema-versioned building bounds.
+- [x] Deterministic manual two-corner selection using the same limits and validation path.
+- [x] Data-pack building catalog with schema checks, exact-block and block-tag requirements, and useful load errors.
+- [x] Built-in town center, warehouse and barracks definitions.
+- [x] Requirement snapshots and a bounded periodic audit that suspends broken buildings and reactivates repaired ones.
+- [ ] **Partial:** periodic validation is bounded to four buildings per audit; chunk indexing and immediate dirty marking on block changes are pending.
+
 ## Phase 3 — Treasury, projects and institutional recruitment
 
 Goal: make buildings affect gameplay and make royal recruitment feel powerful without becoming free power.
@@ -248,6 +259,19 @@ Goal: make buildings affect gameplay and make royal recruitment feel powerful wi
 - Missing capacity, equipment or funds produces a clear denial.
 - A non-ruler follows normal Rally recruitment rules.
 - Disconnects or duplicate clicks cannot charge twice or create partial state.
+
+### Implementation status
+
+- [x] Inventories inside active warehouse bounds form the settlement treasury and reject use/break attempts by non-rulers.
+- [x] Atomic multi-inventory item reservation with exact-slot rollback and commit semantics.
+- [x] Active barracks provide four military slots, capped further to one guard per two persistent residents.
+- [x] Rally API version 2 transactional recruitment policy: governed recruitment uses treasury funds and zero personal cost.
+- [x] Non-rulers and recruitment outside a governed settlement retain Rally's configured personal payment path.
+- [x] Successful recruitment persists guard membership and legitimacy; capacity, infrastructure and funds produce server denials.
+- [x] Bounded persistent treasury audit with item, amount, actor, reason and game time plus an administrative history command.
+- [x] Persistent settlement projects with partial funding, real-item reservation, explicit completion and atomic cancellation refunds.
+- [x] Active armories reserve and equip the best complete leather, iron or diamond kit; recruitment and daily upkeep consume warehouse provisions.
+- [x] Successful institutional recruitment creates a persistent Recruit record consumed by the Phase 5 presentation model.
 
 ## Phase 4 — Government, council and meaningful decrees
 
@@ -287,6 +311,15 @@ Council appointments require resident profession, loyalty and an available offic
 - Decrees have visible benefits and costs.
 - Opinion is based on Realm loyalty plus selected vanilla reputation signals.
 - No decree generates resources without an explainable source.
+
+### Implementation status
+
+- [x] Persistent council seats for provisions, armaments, records, ceremonies, expansion and public works.
+- [x] Council hall infrastructure, resident-membership checks, profession eligibility, loaded-entity validation and a minimum loyalty gate.
+- [x] Persistent resident loyalty seeded from vanilla reputation and exposed through a ruler-only opinion command.
+- [x] Server-authored `military_service` decree with loyalty cost, three-day duration and a two-slot infrastructure bonus.
+- [x] Atomic `festival` decree with emerald and bread costs, loyalty gain and legitimacy gain.
+- [ ] Remaining reduced-tax, war-tribute, reinforced-rations and curfew effects, plus richer resident dialogue and rumors.
 
 ## Phase 5 — Military hierarchy and squads
 
@@ -332,6 +365,13 @@ Goal: evolve hired guards into an organized royal army.
 - Promotion cannot bypass infrastructure or permission rules.
 - Removing Realm leaves Rally tactical ownership intact.
 - Rally screens remain usable without Realm presentation providers.
+
+### Implementation status
+
+- [x] Versioned guard military records persist settlement, rank, enlistment time, service points and loyalty.
+- [x] Institutional recruits begin as Recruit after the Rally ownership transaction succeeds.
+- [x] Realm publishes localized rank and settlement labels through Rally's read-only presentation registry.
+- [ ] Promotion rules, combat/service progression, squads, officer responsibilities and bounded order propagation.
 
 ## Phase 6 — Lordship, multiple settlements and coronation
 
@@ -477,15 +517,25 @@ The first Phase 1 developer slice is implemented for playtesting:
 - persistent, schema-versioned settlement records attached to each server world;
 - bell-anchored registration through the Domain Ledger or server command;
 - live nearby counts for villagers, beds, workstations and guards;
-- ruler-owned settlement naming and renaming;
+- ruler-owned settlement naming through the Domain Ledger screen and command-based renaming;
 - two-step registration preview and confirmation through the Domain Ledger;
 - persistent Protector title and baseline legitimacy display;
-- dynamic legitimacy changes for killing local raiders, recruiting local guards and harming residents;
+- dynamic legitimacy changes for resident trades and cures, raid victories, local raider kills, guard recruitment and harm to residents;
+- bounded legitimacy history with persistent cooldowns for repeatable rewards;
 - multiple separated settlements per dimension;
 - missing bells produce a recoverable status without deleting data;
+- persistent resident/guard membership synchronizes server-side without dropping unloaded entities;
+- rulers can recover a missing anchor onto a nearby unclaimed replacement bell;
 - dedicated-server startup verified with Guard Villagers and Rally loaded together.
+- registration gated by positive nearby villager reputation and a completed raid victory.
+- bounded automatic/manual building registration with data-driven requirements and client outline previews;
+- town center, warehouse and barracks records persist and reactivate automatically after repairs.
+- active warehouses protect treasury inventories and fund transactional Rally recruitment;
+- barracks and resident population provide server-enforced military capacity.
+- settlement projects persist open/funded/completed/cancelled state and reserve real warehouse items.
+- active armories provide consumable equipment tiers; recruitment and daily guard upkeep consume bread from the treasury.
 
-This slice deliberately uses commands as a test harness. Standing, protection achievements, dedicated naming/confirmation screens, resident membership and anchor reassignment remain Phase 1 work. The checklists above are the authoritative implementation status for Phase 0 and Phase 1.
+Commands remain available as an administrative test harness. Resident membership and anchor reassignment remain Phase 1 work, alongside the additional legitimacy sources and losses listed above. The checklists above are the authoritative implementation status for Phase 0 and Phase 1.
 
 ## Definition of the first complete release
 

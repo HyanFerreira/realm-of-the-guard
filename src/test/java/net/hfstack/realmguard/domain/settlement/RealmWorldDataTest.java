@@ -93,6 +93,7 @@ class RealmWorldDataTest {
         assertEquals(SettlementRecord.CURRENT_SCHEMA_VERSION, migrated.schemaVersion());
         assertEquals(SettlementTitle.PROTECTOR, migrated.rulerTitle());
         assertEquals(25, migrated.legitimacy());
+        assertTrue(migrated.legitimacyHistory().isEmpty());
         assertEquals("Oakwatch", migrated.name());
         assertEquals(new BlockPos(10, 64, -20), migrated.center());
     }

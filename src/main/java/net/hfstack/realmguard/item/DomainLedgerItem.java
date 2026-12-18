@@ -1,6 +1,9 @@
 package net.hfstack.realmguard.item;
 
 import net.hfstack.realmguard.domain.settlement.SettlementRecord;
+import net.hfstack.realmguard.network.RealmNetworking;
+import net.hfstack.realmguard.network.payload.OpenSettlementNamingS2CPayload;
+import net.hfstack.realmguard.registry.ModItems;
 import net.hfstack.realmguard.service.SettlementResult;
 import net.hfstack.realmguard.service.SettlementService;
 import net.hfstack.realmguard.service.SettlementSnapshot;
@@ -16,6 +19,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 
 public final class DomainLedgerItem extends Item {
+    public static final double MAXIMUM_CONFIRMATION_DISTANCE = 8.0;
     private static final SettlementService SETTLEMENTS = new SettlementService();
     private static final RegistrationPreviewService PREVIEWS = new RegistrationPreviewService();
 
@@ -60,10 +64,35 @@ public final class DomainLedgerItem extends Item {
             serverPlayer.sendMessage(Text.translatable("message.realmguard.ledger.preview_header", provisionalName), false);
             showPreview(serverPlayer, anchor, snapshot);
             PREVIEWS.remember(serverPlayer, anchor);
+            RealmNetworking.openSettlementNaming(
+                    serverPlayer,
+                    new OpenSettlementNamingS2CPayload(anchor.toImmutable(), provisionalName)
+            );
             serverPlayer.sendMessage(Text.translatable(
                     "message.realmguard.ledger.confirm_hint",
                     RegistrationPreviewService.CONFIRMATION_WINDOW.toSeconds()
             ), false);
+            return;
+        }
+        confirmRegistration(serverPlayer, anchor, provisionalName);
+    }
+
+    public static void confirmRegistration(ServerPlayerEntity serverPlayer, BlockPos anchor, String requestedName) {
+        if (!holdsDomainLedger(serverPlayer)
+                || serverPlayer.squaredDistanceTo(
+                        anchor.getX() + 0.5,
+                        anchor.getY() + 0.5,
+                        anchor.getZ() + 0.5
+                )
+                > MAXIMUM_CONFIRMATION_DISTANCE * MAXIMUM_CONFIRMATION_DISTANCE) {
+            serverPlayer.sendMessage(Text.translatable("message.realmguard.ledger.confirm_invalid"), false);
+            return;
+        }
+
+        String name = requestedName.strip();
+        var issue = SETTLEMENTS.registrationIssue(serverPlayer, anchor, name);
+        if (issue.isPresent()) {
+            serverPlayer.sendMessage(issue.get(), false);
             return;
         }
         if (!PREVIEWS.consume(serverPlayer, anchor)) {
@@ -71,13 +100,18 @@ public final class DomainLedgerItem extends Item {
             return;
         }
 
-        SettlementResult result = SETTLEMENTS.register(serverPlayer, anchor, provisionalName);
+        SettlementResult result = SETTLEMENTS.register(serverPlayer, anchor, name);
         serverPlayer.sendMessage(result.feedback(), false);
         if (result.succeeded()) {
             SettlementRecord settlement = result.record().orElseThrow();
-            showSummary(serverPlayer, settlement, SETTLEMENTS.inspect(world, anchor));
+            showSummary(serverPlayer, settlement, SETTLEMENTS.inspect(serverPlayer.getEntityWorld(), anchor));
             serverPlayer.sendMessage(Text.translatable("message.realmguard.ledger.rename_hint"), false);
         }
+    }
+
+    private static boolean holdsDomainLedger(ServerPlayerEntity player) {
+        return player.getMainHandStack().isOf(ModItems.DOMAIN_LEDGER)
+                || player.getOffHandStack().isOf(ModItems.DOMAIN_LEDGER);
     }
 
     public static void showSummary(ServerPlayerEntity player, SettlementRecord settlement, SettlementSnapshot snapshot) {

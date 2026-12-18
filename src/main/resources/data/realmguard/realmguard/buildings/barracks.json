@@ -1,0 +1,12 @@
+{
+  "translation_key": "building.realmguard.barracks",
+  "category": "military",
+  "minimum_volume": 40,
+  "maximum_volume": 32768,
+  "scan_mode": "either",
+  "requirements": [
+    { "block": "#minecraft:beds", "minimum": 4 },
+    { "block": "#realmguard:storage_containers", "minimum": 1 },
+    { "block": "minecraft:grindstone", "minimum": 1 }
+  ]
+}

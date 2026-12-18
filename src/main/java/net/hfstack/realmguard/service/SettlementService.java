@@ -28,6 +28,9 @@ public final class SettlementService {
     public static final int MAXIMUM_NAME_LENGTH = 48;
     public static final int INITIAL_LEGITIMACY = 25;
 
+    private final SettlementEligibilityService eligibility = new SettlementEligibilityService();
+    private final SettlementMembershipService membership = new SettlementMembershipService();
+
     public RealmWorldData data(ServerWorld world) {
         return world.getAttachedOrCreate(ModAttachments.REALM_WORLD_DATA);
     }
@@ -68,6 +71,7 @@ public final class SettlementService {
 
         RealmWorldData current = data(world);
         SettlementSnapshot snapshot = inspect(world, anchor);
+        SettlementMembership initialMembership = membership.capture(world, anchor);
         SettlementRecord settlement = new SettlementRecord(
                 SettlementRecord.CURRENT_SCHEMA_VERSION,
                 UUID.randomUUID(),
@@ -80,7 +84,10 @@ public final class SettlementService {
                 snapshot.workstations(),
                 snapshot.guards(),
                 SettlementTitle.PROTECTOR,
-                INITIAL_LEGITIMACY
+                INITIAL_LEGITIMACY,
+                List.of(),
+                initialMembership.residentIds(),
+                initialMembership.guardIds()
         );
         world.setAttached(ModAttachments.REALM_WORLD_DATA, current.add(settlement));
         return SettlementResult.success(
@@ -106,6 +113,22 @@ public final class SettlementService {
         Optional<SettlementRecord> nearby = current.nearest(anchor, MINIMUM_SETTLEMENT_DISTANCE - 0.01);
         if (nearby.isPresent()) {
             return Optional.of(Text.translatable("message.realmguard.settlement.too_close", nearby.get().name()));
+        }
+
+        RegistrationEligibility registrationEligibility = eligibility.evaluate(player, anchor);
+        if (!registrationEligibility.hasPositiveStanding()) {
+            return Optional.of(Text.translatable(
+                    "message.realmguard.settlement.standing_required",
+                    registrationEligibility.standing(),
+                    SettlementEligibilityService.MINIMUM_STANDING
+            ));
+        }
+        if (!registrationEligibility.hasProtectionAchievement()) {
+            return Optional.of(Text.translatable(
+                    "message.realmguard.settlement.protection_required",
+                    registrationEligibility.raidVictories(),
+                    SettlementEligibilityService.MINIMUM_RAID_VICTORIES
+            ));
         }
         return Optional.empty();
     }
@@ -204,5 +227,61 @@ public final class SettlementService {
         SettlementRecord transferred = nearest.get().withRuler(player.getUuid());
         world.setAttached(ModAttachments.REALM_WORLD_DATA, current.replace(transferred));
         return Optional.of(transferred);
+    }
+
+    public SettlementResult reanchorNearestMissing(ServerPlayerEntity player) {
+        ServerWorld world = player.getEntityWorld();
+        RealmWorldData current = data(world);
+        double recoveryRadius = PREVIEW_RADIUS + ANCHOR_SEARCH_RADIUS;
+        Optional<SettlementRecord> missing = current.settlements().stream()
+                .filter(settlement -> settlement.ruler().equals(player.getUuid()))
+                .filter(settlement -> !world.getBlockState(settlement.center()).isOf(Blocks.BELL))
+                .filter(settlement -> settlement.center().getSquaredDistance(player.getBlockPos()) <= recoveryRadius * recoveryRadius)
+                .min(Comparator.comparingDouble(settlement -> settlement.center().getSquaredDistance(player.getBlockPos())));
+        if (missing.isEmpty()) {
+            return SettlementResult.failure(
+                    SettlementResult.Outcome.SETTLEMENT_NOT_FOUND,
+                    Text.translatable("message.realmguard.settlement.no_missing_anchor")
+            );
+        }
+
+        Optional<BlockPos> replacementBell = findNearestBell(world, player.getBlockPos());
+        if (replacementBell.isEmpty()) {
+            return SettlementResult.failure(
+                    SettlementResult.Outcome.ANCHOR_NOT_FOUND,
+                    Text.translatable("message.realmguard.settlement.reanchor_no_bell")
+            );
+        }
+        BlockPos newCenter = replacementBell.get();
+        if (current.atCenter(newCenter).isPresent()) {
+            return SettlementResult.failure(
+                    SettlementResult.Outcome.ANCHOR_ALREADY_REGISTERED,
+                    Text.translatable("message.realmguard.settlement.already_registered")
+            );
+        }
+        Optional<SettlementRecord> tooClose = current.settlements().stream()
+                .filter(settlement -> !settlement.id().equals(missing.get().id()))
+                .filter(settlement -> settlement.center().getSquaredDistance(newCenter)
+                        < MINIMUM_SETTLEMENT_DISTANCE * MINIMUM_SETTLEMENT_DISTANCE)
+                .findFirst();
+        if (tooClose.isPresent()) {
+            return SettlementResult.failure(
+                    SettlementResult.Outcome.TOO_CLOSE_TO_SETTLEMENT,
+                    Text.translatable("message.realmguard.settlement.too_close", tooClose.get().name())
+            );
+        }
+
+        SettlementRecord recovered = missing.get().withCenter(newCenter);
+        world.setAttached(ModAttachments.REALM_WORLD_DATA, current.replace(recovered));
+        return SettlementResult.success(
+                Text.translatable(
+                        "message.realmguard.settlement.reanchored",
+                        recovered.name(),
+                        newCenter.getX(),
+                        newCenter.getY(),
+                        newCenter.getZ()
+                ),
+                recovered
+        );
     }
 }

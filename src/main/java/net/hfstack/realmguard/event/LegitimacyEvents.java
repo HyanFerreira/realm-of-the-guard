@@ -3,16 +3,13 @@ package net.hfstack.realmguard.event;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.hfstack.realmguard.service.LegitimacyService;
+import net.hfstack.realmguard.service.LegitimacyReason;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 public final class LegitimacyEvents {
-    public static final int RAIDER_KILLED_GAIN = 1;
-    public static final int RESIDENT_DAMAGED_LOSS = -2;
-    public static final int RESIDENT_KILLED_LOSS = -15;
-
     private static final LegitimacyService LEGITIMACY = new LegitimacyService();
 
     private LegitimacyEvents() {
@@ -25,11 +22,10 @@ public final class LegitimacyEvents {
             }
             ServerPlayerEntity attacker = serverPlayer(source.getAttacker());
             if (attacker != null) {
-                LEGITIMACY.adjustOwnedSettlementAt(
+                LEGITIMACY.adjustOwnedSettlementForResident(
                         attacker,
-                        villager.getBlockPos(),
-                        RESIDENT_DAMAGED_LOSS,
-                        "reason.realmguard.legitimacy.resident_damaged"
+                        villager,
+                        LegitimacyReason.RESIDENT_DAMAGED
                 );
             }
         });
@@ -40,18 +36,16 @@ public final class LegitimacyEvents {
                 return;
             }
             if (killed instanceof VillagerEntity) {
-                LEGITIMACY.adjustOwnedSettlementAt(
+                LEGITIMACY.adjustOwnedSettlementForResident(
                         player,
-                        killed.getBlockPos(),
-                        RESIDENT_KILLED_LOSS,
-                        "reason.realmguard.legitimacy.resident_killed"
+                        (VillagerEntity) killed,
+                        LegitimacyReason.RESIDENT_KILLED
                 );
             } else if (killed instanceof RaiderEntity) {
                 LEGITIMACY.adjustOwnedSettlementAt(
                         player,
                         killed.getBlockPos(),
-                        RAIDER_KILLED_GAIN,
-                        "reason.realmguard.legitimacy.raider_killed"
+                        LegitimacyReason.RAIDER_KILLED
                 );
             }
         });

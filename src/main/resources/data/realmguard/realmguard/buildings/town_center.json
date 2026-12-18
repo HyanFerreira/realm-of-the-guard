@@ -1,0 +1,10 @@
+{
+  "translation_key": "building.realmguard.town_center",
+  "category": "administration",
+  "minimum_volume": 1,
+  "maximum_volume": 32768,
+  "scan_mode": "either",
+  "requirements": [
+    { "block": "minecraft:bell", "minimum": 1 }
+  ]
+}

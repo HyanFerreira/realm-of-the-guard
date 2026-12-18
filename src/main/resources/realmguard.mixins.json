@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "net.hfstack.realmguard.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "RaidMixin",
+    "VillagerEntityMixin",
+    "ZombieVillagerEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
